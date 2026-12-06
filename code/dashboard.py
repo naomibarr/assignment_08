@@ -75,8 +75,34 @@ if busy.open:
 #       with st.pyplot (and close).
 if why.open:
     with why:
-        # TODO: steps 4a-4d
-        st.info("Why they come: your tab goes here.")
+        choice = st.selectbox("Shop", ["All shops"] + our_shops, key="why_shop")
+        shop = None if choice == "All shops" else choice
+        shown = visits if shop is None else visits.loc[visits["shop"] == shop]
+        counts = shown["reason"].value_counts().reindex(REASONS, fill_value=0)
+        metric_columns = st.columns(len(REASONS))
+        for column, reason in zip(metric_columns, REASONS):
+            column.metric(reason, f"{int(counts[reason]):,}")
+
+        fig = make_heatmap(
+            reason_table(visits, shop),
+            f"Visits by reason and hour: {choice}",
+        )
+        st.pyplot(fig)
+        close(fig)
+
+        left, right = st.columns(2)
+        with left:
+            st.plotly_chart(
+                make_trend(
+                    monthly_sales(shown, by="reason"),
+                    "reason",
+                    "orders",
+                )
+            )
+        with right:
+            fig = make_violin(shown, by="reason")
+            st.pyplot(fig)
+            close(fig)
 
 # 5. WHERE WE ARE  (provided)
 if where.open:
@@ -96,5 +122,43 @@ if where.open:
 #    d. st.dataframe of the top 10 scores (hide_index=True).
 if next_shop.open:
     with next_shop:
-        # TODO: steps 6a-6d
-        st.info("Where to open next: your tab goes here.")
+        demand = demand_by_zip(visits)
+        left, right = st.columns(2)
+        with left:
+            st.plotly_chart(
+                make_choropleth(
+                    zips,
+                    members_by_zip(customers),
+                    "members",
+                    "Where members live",
+                    shops,
+                )
+            )
+        with right:
+            st.plotly_chart(
+                make_choropleth(
+                    zips,
+                    demand,
+                    "visits",
+                    "Where members are when they buy",
+                    shops,
+                )
+            )
+
+        scores = site_scores(demand, zips, shops)
+        st.plotly_chart(
+            make_choropleth(
+                zips,
+                scores,
+                "score",
+                "Best places for shop #4",
+                shops,
+            )
+        )
+        winner = scores.iloc[0]
+        st.success(
+            f"Open shop #4 in ZIP {winner['zip']}: "
+            f"{int(winner['visits']):,} demand visits; the nearest Salt City "
+            f"shop is {winner['ours_km']:.2f} km away."
+        )
+        st.dataframe(scores.head(10), hide_index=True)

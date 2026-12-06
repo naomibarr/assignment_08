@@ -41,7 +41,7 @@ WORK_ENDS_BY = 15.5       # hour: weekday visits before this are during work
 EVENING_ENDS_BY = 19.5    # hour: weekday visits before this are the commute home
 COMMUTE_DETOUR_KM = 2.5
 WORK_DISTANCE_KM = 3.5
-HOME_DISTANCE_KM = 4.5
+HOME_DISTANCE_KM = 3.5
 
 
 def classify_visits(visits: pd.DataFrame) -> pd.DataFrame:

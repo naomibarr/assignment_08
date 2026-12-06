@@ -53,8 +53,25 @@ def points_in_zips(frame: pd.DataFrame, lat: str, lon: str,
     - Return its `zip` column, re-indexed to `frame.index` (`.reindex(frame.index)`)
       so the missing rows come back as NaN.
     """
-    # TODO: your code here
-    pass
+    present = frame[lat].notna() & frame[lon].notna()
+    rows = frame.loc[present]
+    positions = np.flatnonzero(present.to_numpy())
+    rows = rows.copy()
+    rows["_position"] = positions
+    points = gpd.GeoDataFrame(
+        rows,
+        geometry=gpd.points_from_xy(rows[lon], rows[lat]),
+        crs=LATLON_CRS,
+    )
+    joined = gpd.sjoin(
+        points,
+        zips[["zip", "geometry"]],
+        how="left",
+        predicate="within",
+    )
+    result = pd.Series(pd.NA, index=frame.index, dtype="object")
+    result.iloc[joined["_position"].to_numpy()] = joined["zip"].to_numpy()
+    return result
 
 
 def add_zips(customers: pd.DataFrame, zips: gpd.GeoDataFrame) -> pd.DataFrame:
@@ -69,8 +86,10 @@ def add_zips(customers: pd.DataFrame, zips: gpd.GeoDataFrame) -> pd.DataFrame:
     - `home_zip` <- points_in_zips(the copy, "home_lat", "home_lon", zips);
       `work_zip` the same with the work columns.
     """
-    # TODO: your code here
-    pass
+    out = customers.copy()
+    out["home_zip"] = points_in_zips(out, "home_lat", "home_lon", zips)
+    out["work_zip"] = points_in_zips(out, "work_lat", "work_lon", zips)
+    return out
 
 
 def zip_centers(zips: gpd.GeoDataFrame) -> pd.DataFrame:
@@ -83,5 +102,10 @@ def zip_centers(zips: gpd.GeoDataFrame) -> pd.DataFrame:
     - `.to_crs(LATLON_CRS)` — back to latitude/longitude;
     - build the DataFrame from `zips["zip"]`, the points' `.y` (lat) and `.x` (lon).
     """
-    # TODO: your code here
-    pass
+    projected = zips.to_crs(METERS_CRS)
+    centers = projected.centroid.to_crs(LATLON_CRS)
+    return pd.DataFrame({
+        "zip": zips["zip"].to_numpy(),
+        "lat": centers.y.to_numpy(),
+        "lon": centers.x.to_numpy(),
+    })
